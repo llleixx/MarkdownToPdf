@@ -23,13 +23,19 @@ func findBrowser(name string) (string, error) {
 	if name != "" && name != "msedge" && name != "chrome" {
 		return exec.LookPath(name)
 	}
-	for _, b := range []struct {
+	browsers := []struct {
 		alias, windows, mac string
 		commands            []string
 	}{
 		{"msedge", "Microsoft/Edge/Application/msedge.exe", "Microsoft Edge", []string{"msedge", "microsoft-edge", "microsoft-edge-stable"}},
 		{"chrome", "Google/Chrome/Application/chrome.exe", "Google Chrome", []string{"chrome", "google-chrome", "google-chrome-stable", "chromium", "chromium-browser"}},
-	} {
+	}
+	// Prefer the Chrome/Chromium install on Linux. Edge can be present
+	// without a working sandbox helper, including on hosted Ubuntu images.
+	if runtime.GOOS == "linux" {
+		slices.Reverse(browsers)
+	}
+	for _, b := range browsers {
 		if name != "" && name != b.alias {
 			continue
 		}

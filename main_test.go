@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -23,6 +24,25 @@ func fixture(t *testing.T, path, body string) string {
 		t.Fatal(err)
 	}
 	return path
+}
+
+func TestLinuxBrowserSelection(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("Linux browser search order")
+	}
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	for _, name := range []string{"microsoft-edge", "chromium"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, want := range map[string]string{"": "chromium", "msedge": "microsoft-edge", "chrome": "chromium"} {
+		got, err := findBrowser(name)
+		if err != nil || got != filepath.Join(dir, want) {
+			t.Errorf("findBrowser(%q) = %q, %v; want %s", name, got, err, want)
+		}
+	}
 }
 
 func TestPlan(t *testing.T) {
