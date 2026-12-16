@@ -5,12 +5,12 @@ const vm = require('node:vm');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const context = {
- window:{markdownit:require('../vendor/markdown-it.min.js')},
- katex:require('../vendor/katex/dist/katex.min.js'),
- texmath:require('../vendor/markdown-it-texmath/texmath.js')
+ window:{markdownit:require('../assets/vendor/markdown-it.min.js')},
+ katex:require('../assets/vendor/katex/dist/katex.min.js'),
+ texmath:require('../assets/vendor/markdown-it-texmath/texmath.js')
 };
 vm.createContext(context);
-for (const file of ['vendor/markdown-extensions/extensions.min.js','render.js']) {
+for (const file of ['assets/vendor/markdown-extensions/extensions.min.js','render.js']) {
  vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context);
 }
 const render = source => vm.runInContext('md.render('+JSON.stringify(source)+')',context);

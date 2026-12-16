@@ -1,0 +1,120 @@
+name: Build and release mdpdf
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Check renderer and Go code
+        run: |
+          node tests/blockquote.cjs
+          node tests/extensions.cjs
+          go mod verify
+          go vet ./...
+      - name: Build x64 and ARM64 binaries and test the native executable
+        run: |
+          version="dev-${GITHUB_SHA:0:8}"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected tag vMAJOR.MINOR.PATCH"; exit 1; }
+            version="$GITHUB_REF_NAME"
+          fi
+          os=$(go env GOOS)
+          native=$(go env GOARCH)
+          exe="mdpdf$(go env GOEXE)"
+          mkdir dist
+          for arch in amd64 arm64; do
+            GOARCH="$arch" go build -trimpath -ldflags="-s -w -X main.version=$version" -o "$arch/$exe" .
+            if [[ "$arch" == "$native" ]]; then
+              MDPDF_TEST_EXE="$arch/$exe" go test -count=1 -v ./...
+            fi
+            if [[ "$os" == windows ]]; then
+              name=mdpdf.exe
+              if [[ "$arch" == arm64 ]]; then name=mdpdf-arm64.exe; fi
+              cp "$arch/$exe" "dist/$name"
+            else
+              COPYFILE_DISABLE=1 tar -czf "dist/mdpdf-$os-$arch.tar.gz" -C "$arch" mdpdf
+            fi
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: binaries-${{ runner.os }}
+          path: dist/
+          if-no-files-found: error
+
+  package:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: binaries-*
+          merge-multiple: true
+          path: dist
+      - name: Verify all six downloads and generate SHA-256 checksums
+        working-directory: dist
+        run: |
+          for archive in mdpdf-{darwin,linux}-{amd64,arm64}.tar.gz; do
+            test "$(tar -tzf "$archive")" = mdpdf
+            dir="${archive%.tar.gz}"
+            mkdir "$dir"
+            tar -xzf "$archive" -C "$dir"
+            test -x "$dir/mdpdf"
+            file "$dir/mdpdf"
+          done
+          sha256sum mdpdf.exe mdpdf-arm64.exe mdpdf-{darwin,linux}-{amd64,arm64}.tar.gz > checksums.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mdpdf-release
+          path: |
+            dist/*.exe
+            dist/*.tar.gz
+            dist/checksums.txt
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: mdpdf-release
+          path: dist
+      - name: Publish verified binaries
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c checksums.txt
+          gh release create "$GITHUB_REF_NAME" *.exe *.tar.gz checksums.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "mdpdf $GITHUB_REF_NAME" \
+            --notes "Windows x64 uses mdpdf.exe and ARM64 uses mdpdf-arm64.exe. Choose darwin for macOS or linux for Linux. Install Edge, Chrome or Chromium for PDF export."
