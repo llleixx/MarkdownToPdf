@@ -21,7 +21,8 @@ type plan struct {
 }
 
 func key(path string) string {
-	if runtime.GOOS == "windows" {
+	// Protect outputs on the default case-insensitive Windows and macOS volumes.
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
 		return strings.ToLower(path)
 	}
 	return path

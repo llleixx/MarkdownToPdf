@@ -75,9 +75,6 @@ func run(ctx context.Context, args []string) error {
 		flags.Usage()
 		return errors.New("provide a Markdown file or directory")
 	}
-	if o.theme == "original" {
-		o.theme = "github"
-	}
 	switch o.theme {
 	case "github", "newsprint", "night", "pixyll", "whitey":
 	default:

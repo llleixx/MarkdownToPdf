@@ -27,8 +27,8 @@ func findBrowser(name string) (string, error) {
 		alias, windows, mac string
 		commands            []string
 	}{
-		{"msedge", "Microsoft/Edge/Application/msedge.exe", "Microsoft Edge", []string{"msedge", "microsoft-edge"}},
-		{"chrome", "Google/Chrome/Application/chrome.exe", "Google Chrome", []string{"chrome", "google-chrome", "chromium", "chromium-browser"}},
+		{"msedge", "Microsoft/Edge/Application/msedge.exe", "Microsoft Edge", []string{"msedge", "microsoft-edge", "microsoft-edge-stable"}},
+		{"chrome", "Google/Chrome/Application/chrome.exe", "Google Chrome", []string{"chrome", "google-chrome", "google-chrome-stable", "chromium", "chromium-browser"}},
 	} {
 		if name != "" && name != b.alias {
 			continue
@@ -42,7 +42,17 @@ func findBrowser(name string) (string, error) {
 				}
 			}
 		case "darwin":
-			candidates = append(candidates, "/Applications/"+b.mac+".app/Contents/MacOS/"+b.mac)
+			apps := []string{b.mac}
+			if b.alias == "chrome" {
+				apps = append(apps, "Chromium")
+			}
+			for _, app := range apps {
+				appPath := filepath.Join("Applications", app+".app", "Contents", "MacOS", app)
+				candidates = append(candidates, filepath.Join("/", appPath))
+				if home, err := os.UserHomeDir(); err == nil {
+					candidates = append(candidates, filepath.Join(home, appPath))
+				}
+			}
 		}
 		for _, candidate := range append(candidates, b.commands...) {
 			if path, err := exec.LookPath(candidate); err == nil {
@@ -50,7 +60,7 @@ func findBrowser(name string) (string, error) {
 			}
 		}
 	}
-	return "", fmt.Errorf("could not find Edge or Chrome; use --browser with a Chromium executable path")
+	return "", fmt.Errorf("could not find Edge, Chrome or Chromium; use --browser with an executable path")
 }
 
 func fileURL(path string) string {
@@ -111,7 +121,6 @@ func render(parent context.Context, preview, input string, o options) ([]byte, r
 	ctx, cancel := context.WithTimeout(parent, 90*time.Second)
 	defer cancel()
 	// Windows compatibility shims can make Edge relaunch outside the CDP pipe.
-	// As in the PowerShell driver, remove this variable only for the child.
 	env := slices.DeleteFunc(os.Environ(), func(entry string) bool {
 		name, _, _ := strings.Cut(entry, "=")
 		return strings.EqualFold(name, "__COMPAT_LAYER")

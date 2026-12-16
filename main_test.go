@@ -148,6 +148,24 @@ func TestExecutable(t *testing.T) {
 		})
 	}
 	invoke(t, 1, "html.md")
+	t.Run("recursive batch", func(t *testing.T) {
+		fixture(t, filepath.Join(dir, "notes", "top.md"), "# Top")
+		fixture(t, filepath.Join(dir, "notes", "sub", "top.md"), "# Nested")
+		output := invoke(t, 0, "notes", "-r", "-o", "pdfs")
+		if !strings.Contains(output, "2 succeeded, 0 skipped, 0 failed") {
+			t.Fatal(output)
+		}
+		for _, rel := range []string{"top.pdf", "sub/top.pdf"} {
+			pdf, err := os.ReadFile(filepath.Join(dir, "pdfs", rel))
+			if err != nil || !bytes.HasPrefix(pdf, []byte("%PDF-")) {
+				t.Fatalf("invalid output %s: %v", rel, err)
+			}
+		}
+		output = invoke(t, 0, "notes", "-r", "-o", "pdfs")
+		if !strings.Contains(output, "0 succeeded, 2 skipped, 0 failed") {
+			t.Fatal(output)
+		}
+	})
 	fixture(t, filepath.Join(dir, "bad.md"), `$\definitelyInvalidCommand$`)
 	fixture(t, filepath.Join(dir, "missing.md"), "![missing](missing.png)")
 	fixture(t, filepath.Join(dir, "custom.css"), "@page { size: A5; }")

@@ -3,7 +3,6 @@
 go.mod text eol=lf
 go.sum text eol=lf
 *.yml text eol=lf
-*.ps1 text eol=crlf
 *.js text eol=lf
 *.cjs text eol=lf
 *.css text eol=lf
