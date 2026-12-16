@@ -4,13 +4,13 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
-const markdownit = require('../vendor/markdown-it.min.js');
-const katex = require('../vendor/katex/dist/katex.min.js');
-const texmath = require('../vendor/markdown-it-texmath/texmath.js');
+const markdownit = require('../assets/vendor/markdown-it.min.js');
+const katex = require('../assets/vendor/katex/dist/katex.min.js');
+const texmath = require('../assets/vendor/markdown-it-texmath/texmath.js');
 const upstream = markdownit().use(texmath, {engine:katex, delimiters:['dollars','brackets']});
 const context = {window:{markdownit}, katex, texmath};
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(path.join(root,'vendor/markdown-extensions/extensions.min.js'),'utf8'),context);
+vm.runInContext(fs.readFileSync(path.join(root,'assets/vendor/markdown-extensions/extensions.min.js'),'utf8'),context);
 vm.runInContext(fs.readFileSync(path.join(root,'render.js'),'utf8')+'\nglobalThis.parser = md;',context);
 
 function formulas(tokens) {

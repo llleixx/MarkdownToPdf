@@ -47,7 +47,7 @@ md.renderer.rules.math_inline_double = (tokens, i) => '<span class="math-block">
 md.renderer.rules.math_block_eqno = (tokens, i) => '<div class="math-block">' + formula(tokens, i, true) +
  '<div class="math-number">(' + md.utils.escapeHtml(tokens[i].info) + ')</div></div>';
 
-// Shared by the CLI page and web preview. Only the web supplies an image resolver.
+// The CLI resolves images beside the source. The editor resolves imported files.
 async function renderDocument(container, source, {resolveImage} = {}) {
  try {
   const document = container.ownerDocument;

@@ -1,9 +1,43 @@
 # Markdown to PDF
 
-A small Markdown exporter with a static web editor and a Windows PowerShell CLI.
-Both use the same renderer and print styles. No backend or framework is required.
-Bundled JavaScript, fonts, and CSS work offline; remote document images still need
-a network connection.
+Convert Markdown in the [web editor](https://llleixx.github.io/MarkdownToPdf/)
+or download a single Windows executable from [Releases](https://github.com/llleixx/MarkdownToPdf/releases).
+Both use the same preview page, renderer and print styles. Bundled JavaScript,
+fonts and CSS work offline. Remote images still need a network connection.
+
+## Windows CLI
+
+Download `mdpdf.exe` for x64 or `mdpdf-arm64.exe` for Windows on ARM.
+The Go executable includes the editor and rendering assets. It uses an installed
+Edge or Chrome for headless printing. No PowerShell scripts, Go, Node.js or
+separate asset folders are required. You can also drop Markdown files onto the EXE.
+
+```powershell
+.\mdpdf.exe notes.md
+.\mdpdf.exe notes.md -o output\notes.pdf -t newsprint
+.\mdpdf.exe notes.md --css custom.css --browser chrome --overwrite
+.\mdpdf.exe a.md b.md -o pdfs
+.\mdpdf.exe notes -r -o pdfs
+.\mdpdf.exe serve
+.\mdpdf.exe --help
+```
+
+- By default each input gets a PDF beside it. `-o` / `--output` ending in
+  `.pdf` names a file for one explicit source. Other values name an output directory.
+- Directories select `.md` files. `-r` / `--recursive` includes subdirectories
+  and keeps their relative paths. Duplicate sources are skipped. If two sources
+  target the same PDF, both fail before either writes to that destination.
+- Existing files cause a single-file error or a batch skip. `--overwrite`
+  replaces a PDF only after successful rendering. Batch processing continues
+  after a failure and exits with status 1 if any job failed.
+- `-t` / `--theme` accepts `github` (default), `newsprint`, `night`, `pixyll`
+  and `whitey`. `original` is an alias for `github`.
+- `--browser` accepts `msedge`, `chrome` or a Chromium executable path.
+  Each export uses a temporary browser profile. Local images resolve relative
+  to the source document. Invalid formulas, diagrams or images fail the export.
+- `serve` exposes only bundled files at <http://127.0.0.1:8080/web/>.
+  Choose another port with `serve --port 9090`. Press Ctrl+C to stop.
+  The editor uses the browser print dialog. CLI exports include PDF bookmarks.
 
 ## Web editor
 
@@ -21,7 +55,7 @@ Open `web/index.html` in Edge or Chrome. No installation or build is needed.
 Each PDF export contains the current document only. Imported documents and images
 are kept for the current page session, so save edits before leaving.
 
-For static hosting, publish the whole project with its directory structure intact
+For static hosting, publish `index.html`, `render.js`, `web/`, `themes/` and `assets/`
 and use `/web/` as the entry point. Publishing only the `web` folder will omit the
 shared renderer, themes, and libraries. Edge is the primary tested web browser;
 other browsers may differ in printing and file/folder drag-and-drop behavior.
@@ -30,7 +64,10 @@ GitHub Pages deploys automatically on pushes to `main`, using
 `.github/workflows/pages.yml`. Only the web editor and its runtime resources are
 published to the site; CLI scripts and test documents are excluded from the site artifact.
 
-## Command line
+## Legacy PowerShell CLI
+
+The original script remains available from a source checkout for Firefox and
+existing PowerShell integrations. The options in this section apply to the script.
 
 Requires Windows PowerShell 5.1 or newer and an installed Edge, Chrome, or Firefox.
 Node.js, npm, and Python are not required for normal use.
@@ -103,24 +140,47 @@ pagination does not aim to exactly reproduce Typora.
 ## Project layout
 
 ```text
-export.ps1                  CLI entry point
+main.go                     Go CLI, embedded resources and local server
+batch.go                    Input planning and safe PDF writes
+browser.go                  Headless Chromium export via chromedp
+export.ps1                  Legacy PowerShell CLI entry point
 render.js                   Shared Markdown, HTML, math, diagram, and table rendering
 web/                        Static editor and isolated preview styles
 themes/                     Theme CSS/assets and print-common.css
 tools/browser-common.ps1    Shared browser process and protocol transport
 tools/browser-chromium.ps1  Chromium PDF export driver
 tools/browser-firefox.ps1   Firefox PDF export driver
-vendor/                     Bundled libraries and their license files
+assets/vendor/              Bundled libraries and their license files
 tests/                      Fixtures, regression scripts, and Typora reference PDFs
 ```
 
 Preview CSS is isolated from the editor UI; rendering and print CSS are shared with
 the CLI. Keep library and theme license/credit files when distributing the project.
-`vendor/katex/dist/fonts` contains the math fonts referenced by KaTeX CSS.
+`assets/vendor/katex/dist/fonts` contains the math fonts referenced by KaTeX CSS.
 KaTeX keeps all font families/styles in WOFF2 format only; duplicate WOFF/TTF
-fallbacks are omitted. This distribution change is recorded in `vendor/katex/PATCHES.txt`.
+fallbacks are omitted. This distribution change is recorded in `assets/vendor/katex/PATCHES.txt`.
 
-## Development checks
+## Build and release
+
+From the repository root with Go 1.26.2 or newer on Windows:
+
+```powershell
+go build -trimpath -ldflags="-s -w" -o mdpdf.exe .
+go vet ./...
+$env:MDPDF_TEST_EXE = ".\mdpdf.exe"
+go test -count=1 -v ./...
+```
+
+Without `MDPDF_TEST_EXE`, Go skips the browser integration tests. With it,
+the suite runs the binary from a separate directory using the installed browser.
+
+`.github/workflows/release.yml` builds x64 and ARM64 executables on pull
+requests, pushes to `main`, manual runs and version tags. It tests the x64
+executable on Windows. Push a tag such as `v1.0.0` (format `vMAJOR.MINOR.PATCH`)
+to publish both binaries and `checksums.txt` to GitHub Releases after tests pass.
+The independent Pages workflow continues deploying the static editor from `main`.
+
+## Additional development checks
 
 Optional parser regression tests require Node.js, with no package installation:
 
@@ -144,9 +204,9 @@ The prebuilt Markdown plugin bundle is included. Only maintainers changing its
 imports need npm and the optional rebuild step:
 
 ```powershell
-cd .\vendor\markdown-extensions
+cd .\assets\vendor\markdown-extensions
 npm ci
 npm run build
 ```
 
-The texmath vendor patch is documented in `vendor/markdown-it-texmath/PATCHES.txt`.
+The texmath vendor patch is documented in `assets/vendor/markdown-it-texmath/PATCHES.txt`.

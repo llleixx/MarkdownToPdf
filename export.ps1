@@ -59,7 +59,7 @@ try{
  # JSON escapes prevent a Markdown closing-script tag from escaping its data container.
  $sourceJson=ConvertTo-Json -InputObject $source -Compress
  $sourceJson=$sourceJson.Replace('<','\u003c').Replace('>','\u003e').Replace('&','\u0026')
- $vendor=Join-Path $PSScriptRoot 'vendor'
+ $vendor=Join-Path $PSScriptRoot 'assets/vendor'
  $katexc=FileUri "$vendor\katex\dist\katex.min.css";$katexj=FileUri "$vendor\katex\dist\katex.min.js";$mdj=FileUri "$vendor\markdown-it.min.js";$render=FileUri "$PSScriptRoot\render.js";$extensions=FileUri "$vendor\markdown-extensions\extensions.min.js"
  $purifyj=FileUri "$vendor\dompurify\purify.min.js"
  $mermaidj=FileUri "$vendor\mermaid\mermaid.min.js"
